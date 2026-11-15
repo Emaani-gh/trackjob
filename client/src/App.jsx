@@ -2,9 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './api';
 import { STATUSES } from './constants';
 import { exportCsv, filterApps, sortApps } from './utils';
-import StatusChips from './components/StatusChips';
 import ApplicationTable from './components/ApplicationTable';
 import ApplicationForm from './components/ApplicationForm';
+import StatusChart from './components/StatusChart';
+import StatsCards from './components/StatsCards';
+import ActivityChart from './components/ActivityChart';
+import Reminders from './components/Reminders';
+import ApplicationDetails from './components/ApplicationDetails';
 
 // Remember the chosen sort order between visits
 function loadSort() {
@@ -23,6 +27,7 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState('');
   const [sort, setSort] = useState(loadSort);
   const [editing, setEditing] = useState(undefined); // undefined = form closed, null = new, object = edit
+  const [viewingId, setViewingId] = useState(null); // application shown in the details panel
 
   // Load all applications once when the page opens
   useEffect(() => {
@@ -71,21 +76,50 @@ export default function App() {
     try {
       await api.remove(app.id);
       setApps((list) => list.filter((a) => a.id !== app.id));
+      setViewingId((id) => (id === app.id ? null : id));
     } catch (err) {
       window.alert('Could not delete: ' + err.message);
     }
   }
 
+  // "I sent a follow-up" - the server counts it, adds a note and sets the next reminder
+  async function handleFollowUp(app) {
+    try {
+      const updated = await api.followUp(app.id);
+      setApps((list) => list.map((a) => (a.id === updated.id ? updated : a)));
+    } catch (err) {
+      window.alert('Could not save follow-up: ' + err.message);
+    }
+  }
+
   const closeForm = useCallback(() => setEditing(undefined), []);
+  const closeDetails = useCallback(() => setViewingId(null), []);
+  const viewing = apps.find((a) => a.id === viewingId); // always the latest version
+
+  function editFromDetails(app) {
+    setViewingId(null);
+    setEditing(app);
+  }
 
   return (
     <>
       <header>
         <h1>Job Application Tracker</h1>
-        <StatusChips apps={apps} active={statusFilter} onSelect={setStatusFilter} />
+        <p className="subtitle">Track, sort and follow up on every application.</p>
       </header>
 
       <main>
+        {!loading && !loadError && apps.length > 0 && (
+          <section className="dashboard" aria-label="Overview">
+            <Reminders apps={apps} onFollowUp={handleFollowUp} />
+            <StatsCards apps={apps} />
+            <div className="dash-cards">
+              <StatusChart apps={apps} active={statusFilter} onSelect={setStatusFilter} />
+              <ActivityChart apps={apps} />
+            </div>
+          </section>
+        )}
+
         <div className="toolbar">
           <input
             type="search"
@@ -111,7 +145,7 @@ export default function App() {
           ) : loadError ? (
             <p className="empty error">Could not load data: {loadError}. Is the server running?</p>
           ) : visible.length ? (
-            <ApplicationTable apps={visible} sort={sort} onSort={handleSort} onEdit={setEditing} onDelete={handleDelete} />
+            <ApplicationTable apps={visible} sort={sort} onSort={handleSort} onView={(a) => setViewingId(a.id)} onEdit={setEditing} onDelete={handleDelete} onFollowUp={handleFollowUp} />
           ) : (
             <p className="empty">
               {apps.length ? 'No applications match your filter.' : 'No applications yet. Click “+ Add application” to start.'}
@@ -119,6 +153,16 @@ export default function App() {
           )}
         </div>
       </main>
+
+      {viewing && (
+        <ApplicationDetails
+          app={viewing}
+          onClose={closeDetails}
+          onEdit={editFromDetails}
+          onDelete={handleDelete}
+          onFollowUp={handleFollowUp}
+        />
+      )}
 
       {editing !== undefined && <ApplicationForm initial={editing} onSave={handleSave} onCancel={closeForm} />}
     </>

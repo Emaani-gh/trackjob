@@ -22,4 +22,5 @@ export const api = {
   create: (data) => request('POST', '/api/applications', data),
   update: (id, data) => request('PUT', `/api/applications/${id}`, data),
   remove: (id) => request('DELETE', `/api/applications/${id}`),
+  followUp: (id) => request('POST', `/api/applications/${id}/follow-up`),
 };

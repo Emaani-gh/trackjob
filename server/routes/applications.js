@@ -1,23 +1,61 @@
 const express = require('express');
 const db = require('../db');
 const { cleanApplication, parseId } = require('../validate');
+const { addDays, FIRST_FOLLOW_UP_DAYS, SECOND_FOLLOW_UP_DAYS, MAX_FOLLOW_UPS } = require('../rules');
 
 const router = express.Router();
 
-// GET /api/applications - list all
+// Fill in the follow-up date automatically for "Applied" applications:
+// - field left empty -> 2 weeks after applying (or 2 weeks after the 1st follow-up)
+// - application date changed and the follow-up was still the automatic one -> move it along
+// A date you entered yourself is never overwritten.
+function fillFollowUp(data, existing = null) {
+  if (data.status !== 'Applied') return data;
+  const count = existing ? existing.followUpCount : 0;
+  if (count >= MAX_FOLLOW_UPS) return data; // waiting for "No response" - no more reminders
+
+  const base = count === 0 ? data.dateApplied : existing.lastFollowUp;
+  const gap = count === 0 ? FIRST_FOLLOW_UP_DAYS : SECOND_FOLLOW_UP_DAYS;
+  if (!base) return data;
+  const automatic = addDays(base, gap);
+
+  if (!data.followUp) {
+    data.followUp = automatic;
+  } else if (
+    existing && count === 0 &&
+    existing.dateApplied && data.dateApplied !== existing.dateApplied &&   // date applied was changed
+    data.followUp === existing.followUp &&                                 // follow-up not touched in this edit
+    existing.followUp === addDays(existing.dateApplied, FIRST_FOLLOW_UP_DAYS) // and it was the automatic date
+  ) {
+    data.followUp = automatic;
+  }
+  return data;
+}
+
+// GET /api/applications - list all (closes overdue ones first)
 router.get('/', (req, res) => {
+  db.autoCloseOverdue();
   res.json(db.list());
 });
 
 // POST /api/applications - create one
 router.post('/', (req, res) => {
-  const created = db.create(cleanApplication(req.body));
-  res.status(201).json(created);
+  const data = fillFollowUp(cleanApplication(req.body));
+  res.status(201).json(db.create(data));
 });
 
 // PUT /api/applications/:id - update one
 router.put('/:id', (req, res) => {
-  const updated = db.update(parseId(req.params.id), cleanApplication(req.body));
+  const id = parseId(req.params.id);
+  const existing = db.get(id);
+  if (!existing) return res.status(404).json({ error: 'Application not found' });
+  const updated = db.update(id, fillFollowUp(cleanApplication(req.body), existing));
+  res.json(updated);
+});
+
+// POST /api/applications/:id/follow-up - "I sent a follow-up"
+router.post('/:id/follow-up', (req, res) => {
+  const updated = db.recordFollowUp(parseId(req.params.id));
   if (!updated) return res.status(404).json({ error: 'Application not found' });
   res.json(updated);
 });

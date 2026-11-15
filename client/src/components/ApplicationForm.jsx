@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { STATUSES, EMPTY_FORM } from '../constants';
+import { STATUSES, EMPTY_FORM, RULES } from '../constants';
 import { today } from '../utils';
 
 // Popup form for adding or editing an application.
 // "initial" is the application to edit, or null for a new one.
 export default function ApplicationForm({ initial, onSave, onCancel }) {
   const isEdit = Boolean(initial?.id);
+  const followUpCount = initial?.followUpCount || 0;
   const [form, setForm] = useState(() => {
     if (isEdit) {
       // Database NULLs become empty strings so the inputs work
@@ -73,6 +74,14 @@ export default function ApplicationForm({ initial, onSave, onCancel }) {
           <label>
             Follow-up on
             <input type="date" name="followUp" value={form.followUp} onChange={update} />
+            {form.status === 'Applied' && followUpCount < RULES.maxFollowUps && (
+              <span className="hint">
+                Leave empty to set automatically ({followUpCount === 0 ? `${RULES.firstFollowUpDays} days after applying` : `${RULES.secondFollowUpDays} days after the 1st follow-up`})
+              </span>
+            )}
+            {followUpCount > 0 && (
+              <span className="hint">{followUpCount} of {RULES.maxFollowUps} follow-ups sent</span>
+            )}
           </label>
           <label>
             Source

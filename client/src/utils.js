@@ -1,4 +1,4 @@
-import { STATUSES } from './constants';
+import { STATUSES, ACTIVE_STATUSES, RULES } from './constants';
 
 // Today's date as YYYY-MM-DD (local time)
 export function today() {
@@ -65,4 +65,31 @@ export function exportCsv(apps) {
   link.download = `job-applications-${today()}.csv`;
   link.click();
   URL.revokeObjectURL(link.href);
+}
+
+// "2026-11-15" + 7 days -> "2026-11-22"
+export function addDays(date, days) {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+// Days from today until a date (negative = in the past)
+export function daysUntil(date) {
+  return -daysSince(date);
+}
+
+// Follow-up is due (date reached) and the application is still open
+export function isOverdue(app) {
+  return Boolean(app.followUp && app.followUp <= today() && ACTIVE_STATUSES.includes(app.status));
+}
+
+// Can you still record a follow-up for this application?
+export function canFollowUp(app) {
+  return app.status === 'Applied' && (app.followUpCount || 0) < RULES.maxFollowUps;
+}
+
+// Date when the app will set "No response" automatically (or null)
+export function autoCloseDate(app) {
+  if (app.status !== 'Applied' || (app.followUpCount || 0) < RULES.maxFollowUps || !app.lastFollowUp) return null;
+  return addDays(app.lastFollowUp, RULES.noResponseAfterDays);
 }

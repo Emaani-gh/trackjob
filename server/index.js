@@ -11,6 +11,7 @@ try {
 const express = require('express');
 const basicAuth = require('./auth');
 const applicationsRouter = require('./routes/applications');
+const db = require('./db');
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -67,6 +68,14 @@ app.use((err, req, res, next) => {
   if (status >= 500) console.error(err);
   res.status(status).json({ error: status >= 500 ? 'Server error' : err.message });
 });
+
+// Check for applications that should become "No response" - at start and every hour
+function runAutoClose() {
+  const changed = db.autoCloseOverdue();
+  if (changed) console.log(`Set ${changed} application(s) to "No response" (no reply after 2 follow-ups).`);
+}
+runAutoClose();
+setInterval(runAutoClose, 60 * 60 * 1000);
 
 app.listen(PORT, () => {
   console.log(`Job Tracker API running on http://localhost:${PORT} (${IS_PROD ? 'production' : 'development'})`);

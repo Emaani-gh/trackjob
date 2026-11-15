@@ -1,55 +1,98 @@
-import { COLUMNS, ACTIVE_STATUSES } from '../constants';
-import { daysSince, formatDate, today } from '../utils';
+import { COLUMNS, RULES } from '../constants';
+import { autoCloseDate, canFollowUp, daysSince, formatDate, isOverdue } from '../utils';
 import StatusBadge from './StatusBadge';
+import IconButton from './IconButton';
+
+// Columns without "mobile: true" get this class and are hidden on phones
+const visibility = (column) => (column.mobile ? '' : 'hide-mobile');
 
 function SortHeader({ column, sort, onSort }) {
-  if (column.sortable === false) return <th>{column.label}</th>;
+  const cls = visibility(column);
+  if (column.sortable === false) return <th className={cls}>{column.label}</th>;
   const isActive = sort.key === column.key;
   return (
-    <th className="sortable" onClick={() => onSort(column.key)} title={`Sort by ${column.label}`}>
+    <th className={`sortable ${cls}`} onClick={() => onSort(column.key)} title={`Sort by ${column.label}`}>
       {column.label}
       {isActive && <span className="arrow">{sort.dir === 'asc' ? '▲' : '▼'}</span>}
     </th>
   );
 }
 
-export default function ApplicationTable({ apps, sort, onSort, onEdit, onDelete }) {
-  const now = today();
+// Follow-up cell: next date + how many follow-ups were sent, or the auto-close date
+function FollowUpCell({ app }) {
+  const count = app.followUpCount || 0;
+  const closeOn = autoCloseDate(app);
+  if (closeOn) {
+    return (
+      <span className="fu-wait" title="2 follow-ups sent. Status changes to No response automatically on this date.">
+        Auto-close {formatDate(closeOn)}
+      </span>
+    );
+  }
+  return (
+    <>
+      {formatDate(app.followUp)}
+      {count > 0 && <span className="fu-count" title={`${count} of ${RULES.maxFollowUps} follow-ups sent`}>{count}/{RULES.maxFollowUps}</span>}
+    </>
+  );
+}
+
+// Click/tap a row to open the details panel. Buttons and links inside the row don't.
+export default function ApplicationTable({ apps, sort, onSort, onView, onEdit, onDelete, onFollowUp }) {
+  const stop = (e) => e.stopPropagation();
 
   return (
-    <table>
+    <table className="apps-table">
       <thead>
         <tr>
           {COLUMNS.map((c) => (
             <SortHeader key={c.key} column={c} sort={sort} onSort={onSort} />
           ))}
-          <th />
+          <th className="hide-mobile" />
+          <th className="show-mobile" aria-hidden="true" />
         </tr>
       </thead>
       <tbody>
         {apps.map((a) => {
-          const overdue = a.followUp && a.followUp <= now && ACTIVE_STATUSES.includes(a.status);
+          const overdue = isOverdue(a);
           const days = daysSince(a.dateApplied);
           return (
-            <tr key={a.id} className={overdue ? 'overdue' : undefined} title={overdue ? 'Follow-up is due' : undefined}>
-              <td className="strong">
+            <tr
+              key={a.id}
+              className={'clickable' + (overdue ? ' overdue' : '')}
+              onClick={() => onView(a)}
+              onKeyDown={(e) => e.key === 'Enter' && onView(a)}
+              tabIndex={0}
+              title={overdue ? 'Follow-up is due' : undefined}
+            >
+              <td className="strong col-company">
                 {a.link ? (
-                  <a href={a.link} target="_blank" rel="noopener noreferrer">{a.company}</a>
+                  <>
+                    <a className="desktop-only" href={a.link} target="_blank" rel="noopener noreferrer" onClick={stop}>{a.company}</a>
+                    <span className="mobile-only">{a.company}</span>
+                  </>
                 ) : (
                   a.company
                 )}
+                <span className="mobile-sub">{a.position}</span>
               </td>
-              <td>{a.position}</td>
-              <td>{a.location}</td>
+              <td className="wrap hide-mobile">{a.position}</td>
+              <td className="hide-mobile">{a.location}</td>
               <td><StatusBadge status={a.status} /></td>
-              <td>{formatDate(a.dateApplied)}</td>
-              <td className="num">{days ?? ''}</td>
-              <td>{formatDate(a.followUp)}</td>
-              <td>{a.source}</td>
-              <td className="notes" title={a.notes || undefined}>{a.notes}</td>
-              <td className="row-actions">
-                <button type="button" className="link" onClick={() => onEdit(a)}>Edit</button>
-                <button type="button" className="link danger" onClick={() => onDelete(a)}>Delete</button>
+              <td className="col-date">{formatDate(a.dateApplied)}</td>
+              <td className="num hide-mobile">{days ?? ''}</td>
+              <td className="hide-mobile"><FollowUpCell app={a} /></td>
+              <td className="hide-mobile">{a.source}</td>
+              <td className="notes hide-mobile" title={a.notes || undefined}><span className="notes-text">{a.notes}</span></td>
+              <td className="row-actions hide-mobile" onClick={stop}>
+                {canFollowUp(a) && (
+                  <IconButton icon="send" label={`Mark follow-up #${(a.followUpCount || 0) + 1} as done`} onClick={() => onFollowUp(a)} />
+                )}
+                <IconButton icon="edit" label="Edit" onClick={() => onEdit(a)} />
+                <IconButton icon="trash" label="Delete" danger onClick={() => onDelete(a)} />
+              </td>
+              <td className="show-mobile chevron" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
               </td>
             </tr>
           );
