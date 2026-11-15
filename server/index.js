@@ -9,21 +9,18 @@ try {
 }
 
 const express = require('express');
-const basicAuth = require('./auth');
+const auth = require('./auth');
+const authRouter = require('./routes/auth');
 const applicationsRouter = require('./routes/applications');
 const db = require('./db');
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
-const PASSWORD = process.env.APP_PASSWORD || '';
-
-if (IS_PROD && !PASSWORD) {
-  console.error('In production you must set APP_PASSWORD in server/.env');
-  process.exit(1);
-}
 
 const app = express();
 app.disable('x-powered-by');
+// Behind IIS / a reverse proxy: trust it for the real client IP and HTTPS
+if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 'loopback');
 
 // Basic security headers on every response
 app.use((req, res, next) => {
@@ -37,18 +34,13 @@ app.use((req, res, next) => {
   next();
 });
 
-// Login (HTTP Basic Auth) - only when a password is configured
-if (PASSWORD) {
-  app.use(basicAuth(process.env.APP_USERNAME || 'admin', PASSWORD));
-} else {
-  console.warn('No APP_PASSWORD set - login is disabled (OK for local development only).');
-}
-
 app.use(express.json({ limit: '100kb' }));
+app.use('/api', auth.sameOriginOnly);
 
 // ---- API routes ----
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
-app.use('/api/applications', applicationsRouter);
+app.use('/api/auth', authRouter);                                  // login, logout, register...
+app.use('/api/applications', auth.requireAuth, applicationsRouter); // only for logged-in users
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // ---- Serve the built React app (after "npm run build") ----
@@ -75,7 +67,14 @@ function runAutoClose() {
   if (changed) console.log(`Set ${changed} application(s) to "No response" (no reply after 2 follow-ups).`);
 }
 runAutoClose();
-setInterval(runAutoClose, 60 * 60 * 1000);
+setInterval(() => {
+  runAutoClose();
+  auth.cleanupSessions(); // remove expired logins
+}, 60 * 60 * 1000);
+
+if (auth.userCount() === 0) {
+  console.warn('No account exists yet. Create one with:  npm run create-user -- <username>');
+}
 
 app.listen(PORT, () => {
   console.log(`Job Tracker API running on http://localhost:${PORT} (${IS_PROD ? 'production' : 'development'})`);

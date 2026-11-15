@@ -1,11 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.jsx';
+import AuthGate from './components/AuthGate.jsx';
 import './index.css';
 
-// Put the <App /> component into the <div id="root"> in index.html
+// AuthGate shows the login page or the app, depending on whether you're logged in
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <AuthGate />
   </StrictMode>
 );

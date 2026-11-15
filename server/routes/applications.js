@@ -3,6 +3,8 @@ const db = require('../db');
 const { cleanApplication, parseId } = require('../validate');
 const { addDays, FIRST_FOLLOW_UP_DAYS, SECOND_FOLLOW_UP_DAYS, MAX_FOLLOW_UPS } = require('../rules');
 
+// Every route here runs after requireAuth, so req.user is the logged-in user.
+// Users only ever see and change their own applications (other ids give 404).
 const router = express.Router();
 
 // Fill in the follow-up date automatically for "Applied" applications:
@@ -35,41 +37,41 @@ function fillFollowUp(data, existing = null) {
 // GET /api/applications - list all (closes overdue ones first)
 router.get('/', (req, res) => {
   db.autoCloseOverdue();
-  res.json(db.list());
+  res.json(db.list(req.user.id));
 });
 
 // POST /api/applications - create one
 router.post('/', (req, res) => {
   const data = fillFollowUp(cleanApplication(req.body));
-  res.status(201).json(db.create(data));
+  res.status(201).json(db.create(data, req.user.id));
 });
 
 // PUT /api/applications/:id - update one
 router.put('/:id', (req, res) => {
   const id = parseId(req.params.id);
-  const existing = db.get(id);
+  const existing = db.get(id, req.user.id);
   if (!existing) return res.status(404).json({ error: 'Application not found' });
-  const updated = db.update(id, fillFollowUp(cleanApplication(req.body), existing));
+  const updated = db.update(id, fillFollowUp(cleanApplication(req.body), existing), req.user.id);
   res.json(updated);
 });
 
 // POST /api/applications/:id/follow-up - "I sent a follow-up"
 router.post('/:id/follow-up', (req, res) => {
-  const updated = db.recordFollowUp(parseId(req.params.id));
+  const updated = db.recordFollowUp(parseId(req.params.id), req.user.id);
   if (!updated) return res.status(404).json({ error: 'Application not found' });
   res.json(updated);
 });
 
 // POST /api/applications/:id/archive - "Delete": move to the archive (can be restored)
 router.post('/:id/archive', (req, res) => {
-  const archived = db.archive(parseId(req.params.id));
+  const archived = db.archive(parseId(req.params.id), req.user.id);
   if (!archived) return res.status(404).json({ error: 'Application not found' });
   res.json(archived);
 });
 
 // POST /api/applications/:id/restore - bring back from the archive
 router.post('/:id/restore', (req, res) => {
-  const restored = db.restore(parseId(req.params.id));
+  const restored = db.restore(parseId(req.params.id), req.user.id);
   if (!restored) return res.status(404).json({ error: 'Application not found' });
   res.json(restored);
 });
@@ -77,12 +79,12 @@ router.post('/:id/restore', (req, res) => {
 // DELETE /api/applications/:id - delete permanently (only allowed from the archive)
 router.delete('/:id', (req, res) => {
   const id = parseId(req.params.id);
-  const existing = db.get(id);
+  const existing = db.get(id, req.user.id);
   if (!existing) return res.status(404).json({ error: 'Application not found' });
   if (!existing.archivedAt) {
     return res.status(400).json({ error: 'Move the application to the archive before deleting it permanently' });
   }
-  db.remove(id);
+  db.remove(id, req.user.id);
   res.status(204).end();
 });
 

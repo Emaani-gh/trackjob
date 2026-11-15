@@ -42,14 +42,25 @@ const samples = [
   },
 ];
 
+// Sample data goes to the first account (or: npm run seed -- --user <username>)
+const { raw } = db;
+const userArg = process.argv.indexOf('--user');
+const user = userArg > -1
+  ? raw.prepare('SELECT id, username FROM users WHERE username = ?').get(String(process.argv[userArg + 1]).toLowerCase())
+  : raw.prepare('SELECT id, username FROM users ORDER BY id LIMIT 1').get();
+if (!user) {
+  console.log('No account found. Create one first:  npm run create-user -- <username>');
+  process.exit(1);
+}
+
 const force = process.argv.includes('--force');
-if (db.list().length > 0 && !force) {
+if (db.list(user.id).length > 0 && !force) {
   console.log('Database already has applications – nothing added. Use "npm run seed -- --force" to add anyway.');
   process.exit(0);
 }
 
 for (const sample of samples) {
-  const created = db.create(cleanApplication(sample));
+  const created = db.create(cleanApplication(sample), user.id);
   console.log(`Added #${created.id}: ${created.company} – ${created.position}`);
 }
-console.log(`Done: ${samples.length} sample applications added.`);
+console.log(`Done: ${samples.length} sample applications added for "${user.username}".`);

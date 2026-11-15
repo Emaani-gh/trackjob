@@ -10,6 +10,8 @@ import ActivityChart from './components/ActivityChart';
 import Reminders from './components/Reminders';
 import ApplicationDetails from './components/ApplicationDetails';
 import Toast from './components/Toast';
+import UserMenu from './components/UserMenu';
+import ChangePasswordDialog from './components/ChangePasswordDialog';
 
 // Remember the chosen sort order between visits
 function loadSort() {
@@ -20,7 +22,7 @@ function loadSort() {
   }
 }
 
-export default function App() {
+export default function App({ user, onLogout }) {
   const [apps, setApps] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -31,6 +33,7 @@ export default function App() {
   const [viewingId, setViewingId] = useState(null); // application shown in the details panel
   const [view, setView] = useState('active'); // 'active' = applications, 'archive' = deleted ones
   const [toast, setToast] = useState(null);   // { id, message, undo? }
+  const [changingPassword, setChangingPassword] = useState(false);
 
   // Load all applications once when the page opens
   useEffect(() => {
@@ -139,9 +142,12 @@ export default function App() {
 
   return (
     <>
-      <header>
-        <h1>Job Application Tracker</h1>
-        <p className="subtitle">Track, sort and follow up on every application.</p>
+      <header className="app-header">
+        <div>
+          <h1>Job Application Tracker</h1>
+          <p className="subtitle">Track, sort and follow up on every application.</p>
+        </div>
+        <UserMenu user={user} onChangePassword={() => setChangingPassword(true)} onLogout={onLogout} />
       </header>
 
       <main>
@@ -241,6 +247,13 @@ export default function App() {
       )}
 
       {editing !== undefined && <ApplicationForm initial={editing} onSave={handleSave} onCancel={closeForm} />}
+
+      {changingPassword && (
+        <ChangePasswordDialog
+          onCancel={() => setChangingPassword(false)}
+          onDone={() => { setChangingPassword(false); showToast('Password changed'); }}
+        />
+      )}
 
       <Toast toast={toast} onClose={closeToast} />
     </>

@@ -29,6 +29,23 @@ db.exec(`
   )
 `);
 
+// Users and login sessions
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    disabled_at   TEXT
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,               -- SHA-256 of the cookie value (the token itself is never stored)
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+
 // Migrations: add columns that were introduced later (safe to run every start)
 const existingColumns = db.prepare('PRAGMA table_info(applications)').all().map((c) => c.name);
 function addColumn(name, definition) {
@@ -38,6 +55,8 @@ addColumn('follow_up_count', 'INTEGER NOT NULL DEFAULT 0'); // how many follow-u
 addColumn('last_follow_up', 'TEXT');                         // date of the last follow-up
 addColumn('auto_closed_at', 'TEXT');                         // date it was set to "No response" automatically
 addColumn('archived_at', 'TEXT');                            // date it was moved to the archive (NULL = active)
+addColumn('user_id', 'INTEGER REFERENCES users(id)');        // owner of the application
+db.exec('CREATE INDEX IF NOT EXISTS idx_applications_user ON applications(user_id)');
 
 // One-time update for the new schedule: open 2nd reminders that were set with the old
 // 1-week gap move to 2 weeks after the 1st follow-up.
@@ -58,28 +77,28 @@ const COLUMNS = `
 `;
 
 const stmt = {
-  list: db.prepare(`SELECT ${COLUMNS} FROM applications ORDER BY id DESC`),
-  get: db.prepare(`SELECT ${COLUMNS} FROM applications WHERE id = :id`),
+  list: db.prepare(`SELECT ${COLUMNS} FROM applications WHERE user_id = :userId ORDER BY id DESC`),
+  get: db.prepare(`SELECT ${COLUMNS} FROM applications WHERE id = :id AND user_id = :userId`),
   insert: db.prepare(`
     INSERT INTO applications
-      (company, position, location, status, date_applied, follow_up, source, link, contact, salary, notes)
+      (user_id, company, position, location, status, date_applied, follow_up, source, link, contact, salary, notes)
     VALUES
-      (:company, :position, :location, :status, :dateApplied, :followUp, :source, :link, :contact, :salary, :notes)
+      (:userId, :company, :position, :location, :status, :dateApplied, :followUp, :source, :link, :contact, :salary, :notes)
   `),
   update: db.prepare(`
     UPDATE applications SET
       company = :company, position = :position, location = :location, status = :status,
       date_applied = :dateApplied, follow_up = :followUp, source = :source, link = :link,
       contact = :contact, salary = :salary, notes = :notes, updated_at = datetime('now')
-    WHERE id = :id
+    WHERE id = :id AND user_id = :userId
   `),
-  remove: db.prepare('DELETE FROM applications WHERE id = :id'),
-  setArchived: db.prepare(`UPDATE applications SET archived_at = :archivedAt, updated_at = datetime('now') WHERE id = :id`),
+  remove: db.prepare('DELETE FROM applications WHERE id = :id AND user_id = :userId'),
+  setArchived: db.prepare(`UPDATE applications SET archived_at = :archivedAt, updated_at = datetime('now') WHERE id = :id AND user_id = :userId`),
   recordFollowUp: db.prepare(`
     UPDATE applications SET
       follow_up_count = :count, last_follow_up = :date, follow_up = :nextFollowUp,
       notes = :notes, updated_at = datetime('now')
-    WHERE id = :id
+    WHERE id = :id AND user_id = :userId
   `),
   autoCloseCandidates: db.prepare(`
     SELECT id, notes FROM applications
@@ -106,33 +125,36 @@ function badRequest(message) {
   return err;
 }
 
+// All functions below only see the applications of one user (userId).
 module.exports = {
-  list: () => stmt.list.all().map(toPlain),
-  get: (id) => toPlain(stmt.get.get({ id })),
+  raw: db, // the database connection, used by auth.js
 
-  create(data) {
-    const { lastInsertRowid } = stmt.insert.run(data);
-    return this.get(Number(lastInsertRowid));
+  list: (userId) => stmt.list.all({ userId }).map(toPlain),
+  get: (id, userId) => toPlain(stmt.get.get({ id, userId })),
+
+  create(data, userId) {
+    const { lastInsertRowid } = stmt.insert.run({ ...data, userId });
+    return this.get(Number(lastInsertRowid), userId);
   },
 
-  update(id, data) {
-    const { changes } = stmt.update.run({ ...data, id });
-    return changes ? this.get(id) : null;
+  update(id, data, userId) {
+    const { changes } = stmt.update.run({ ...data, id, userId });
+    return changes ? this.get(id, userId) : null;
   },
 
-  remove: (id) => stmt.remove.run({ id }).changes > 0,
+  remove: (id, userId) => stmt.remove.run({ id, userId }).changes > 0,
 
   // Move to the archive (soft delete) / bring back from the archive
-  archive(id) {
-    return stmt.setArchived.run({ id, archivedAt: rules.today() }).changes ? this.get(id) : null;
+  archive(id, userId) {
+    return stmt.setArchived.run({ id, userId, archivedAt: rules.today() }).changes ? this.get(id, userId) : null;
   },
-  restore(id) {
-    return stmt.setArchived.run({ id, archivedAt: null }).changes ? this.get(id) : null;
+  restore(id, userId) {
+    return stmt.setArchived.run({ id, userId, archivedAt: null }).changes ? this.get(id, userId) : null;
   },
 
   // "Mark follow-up as done": count it, note it, schedule the next reminder
-  recordFollowUp(id) {
-    const app = this.get(id);
+  recordFollowUp(id, userId) {
+    const app = this.get(id, userId);
     if (!app) return null;
     if (app.archivedAt) throw badRequest('Restore the application from the archive first');
     if (app.status !== 'Applied') throw badRequest('Follow-ups are only tracked for applications with status "Applied"');
@@ -146,8 +168,8 @@ module.exports = {
       ? `${rules.formatDate(date)} – Follow-up #${count} sent, no reply yet. Waiting ${rules.NO_RESPONSE_AFTER_DAYS / 7} weeks for a reply.`
       : `${rules.formatDate(date)} – Follow-up #${count} sent, no reply yet.`;
 
-    stmt.recordFollowUp.run({ id, count, date, nextFollowUp, notes: rules.appendNote(app.notes, line) });
-    return this.get(id);
+    stmt.recordFollowUp.run({ id, userId, count, date, nextFollowUp, notes: rules.appendNote(app.notes, line) });
+    return this.get(id, userId);
   },
 
   // Set "No response" for applications with 2 follow-ups and no reply 4 weeks after the 2nd one.

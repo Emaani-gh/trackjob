@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "nodemon --ignore data/ index.js",
     "start": "node index.js",
-    "seed": "node seed.js"
+    "seed": "node seed.js",
+    "create-user": "node create-user.js"
   },
   "dependencies": {
     "express": "^5.3.0"

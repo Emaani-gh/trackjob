@@ -288,3 +288,57 @@ button.danger-text:hover { background: #fdecec; }
 .toast-close { background: none; border: none; color: #9aa3b2; font-size: 18px; line-height: 1; padding: 2px 6px; }
 .toast-close:hover { background: rgba(255,255,255,.08); color: #fff; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* ---------- Header with user menu ---------- */
+.app-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.user-menu { position: relative; }
+.user-button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; border-radius: 999px; border: 1px solid var(--border); background: #fff; color: var(--text); box-shadow: var(--shadow); }
+.user-button:hover { background: #f7f8fa; }
+.user-button:focus-visible { outline: 2px solid #bfd3ff; }
+.avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, #3987e5, #6250d6); color: #fff; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; }
+.user-name { font-size: 13.5px; font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 210px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(16,24,40,.14); padding: 6px; }
+.menu-header { padding: 8px 10px 10px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.menu-header b { color: var(--text); }
+.menu button { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; padding: 8px 10px; border-radius: 7px; font-size: 13.5px; color: var(--text); }
+.menu button:hover, .menu button:focus-visible { background: #f4f6fa; }
+.menu button.danger-text { color: var(--danger); }
+.modal.small { width: min(420px, 100%); }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.stack label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+
+/* ---------- Login page ---------- */
+.splash { min-height: 100vh; display: grid; place-items: center; }
+.spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #dfe5ee; border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.auth-page {
+  min-height: 100vh; display: grid; place-items: center; padding: 24px 16px;
+  background:
+    radial-gradient(900px 500px at 15% -10%, #dfeaff 0%, transparent 60%),
+    radial-gradient(700px 500px at 110% 110%, #ece7ff 0%, transparent 55%),
+    var(--bg);
+}
+.auth-card {
+  width: min(400px, 100%); background: #fff; border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(16,24,40,.10); padding: 32px 30px 26px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.auth-logo { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #3987e5, #6250d6); box-shadow: 0 6px 16px rgba(42,120,214,.35); }
+.auth-card h1 { margin: 6px 0 0; font-size: 22px; }
+.auth-sub { margin: -8px 0 6px; color: var(--muted); }
+.auth-card label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 500; color: var(--text); }
+.auth-card input:not([type=checkbox]) { padding: 10px 12px; font-size: 15px; border-radius: 8px; }
+.auth-card label.checkbox { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; color: var(--muted); cursor: pointer; }
+.auth-card label.checkbox input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.auth-submit { padding: 11px 14px; font-size: 15px; font-weight: 600; border-radius: 8px; margin-top: 4px; }
+.auth-error { margin: 0; padding: 9px 12px; border-radius: 8px; background: #fdecec; color: #b42323; font-size: 13.5px; }
+.auth-notice { margin: 0; padding: 9px 12px; border-radius: 8px; background: #fff4db; color: #8a4f00; font-size: 13.5px; }
+.auth-switch { margin: 4px 0 0; text-align: center; font-size: 13.5px; color: var(--muted); }
+.auth-switch .link { font-weight: 600; padding: 0 2px; }
+
+@media (max-width: 600px) {
+  .user-name { display: none; }
+  .user-button { padding: 4px; }
+  .auth-card { padding: 26px 20px 22px; }
+}
