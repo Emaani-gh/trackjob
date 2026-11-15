@@ -17,7 +17,7 @@ Built with **React**, **Node.js / Express** and **SQLite**, deployed on an **Azu
 **Dashboard**
 - Key figures: applications, response rate, interviews, follow-ups due
 - **Pipeline** donut chart by status – hover for details, click to filter the table
-- **Activity** chart: applications sent per calendar week (KW), last 8 weeks
+- **Activity** chart: applications sent per week (labelled by the week's Monday, e.g. "2 Nov"), last 8 weeks
 
 **Follow-ups** (see [Follow-up rules](#follow-up-rules))
 - Automatic reminders in a **To do** box, one click to mark a follow-up as done

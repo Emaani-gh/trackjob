@@ -9,21 +9,17 @@ function startOfWeek(d) {
   return x;
 }
 
-// German calendar week (KW, ISO 8601)
-function calendarWeek(d) {
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
-  const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
-  return Math.ceil(((t - yearStart) / 86_400_000 + 1) / 7);
-}
+// 2026-11-02 -> "2 Nov" (same in every browser language)
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayMonth = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 
 const parseDate = (s) => {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
-const short = (d) => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
 
-// Column chart: how many applications you sent per week, last 8 weeks
+// Column chart: how many applications you sent per week (Monday–Sunday), last 8 weeks.
+// Each column is labelled with the Monday of that week, e.g. "2 Nov".
 export default function ActivityChart({ apps }) {
   const [hovered, setHovered] = useState(null);
 
@@ -33,7 +29,7 @@ export default function ActivityChart({ apps }) {
     start.setDate(start.getDate() - (WEEKS - 1 - i) * 7);
     const end = new Date(start);
     end.setDate(end.getDate() + 6);
-    return { start, end, kw: calendarWeek(start), count: 0 };
+    return { start, end, label: dayMonth(start), count: 0 };
   });
   for (const a of apps) {
     if (!a.dateApplied) continue;
@@ -77,15 +73,15 @@ export default function ActivityChart({ apps }) {
                 className={'col' + (hovered === i ? ' hot' : '') + (hovered !== null && hovered !== i ? ' dim' : '')}
                 onMouseEnter={() => setHovered(i)}
                 onMouseLeave={() => setHovered(null)}
-                aria-label={`KW ${w.kw}: ${w.count} applications`}
+                aria-label={`Week of ${w.label}: ${w.count} applications`}
               >
                 {w.count > 0 && (
                   <div className="col-bar" style={{ height: `${(w.count / top) * 100}%`, animationDelay: `${i * 40}ms` }} />
                 )}
                 {hovered === i && (
                   <div className="col-tip" style={{ bottom: `calc(${(w.count / top) * 100}% + 8px)` }}>
-                    <b>KW {w.kw}</b>
-                    <span>{short(w.start)}–{short(w.end)}</span>
+                    <b>{i === WEEKS - 1 ? 'This week' : `Week of ${w.label}`}</b>
+                    <span>{dayMonth(w.start)} – {dayMonth(w.end)}</span>
                     <span>{w.count} {w.count === 1 ? 'application' : 'applications'}</span>
                   </div>
                 )}
@@ -96,8 +92,11 @@ export default function ActivityChart({ apps }) {
         <div className="xlabels">
           {weeks.map((w, i) => (
             <span key={i} className={i === WEEKS - 1 ? 'current' : undefined}>
-              <span className="lbl-long">{i === WEEKS - 1 ? 'This week' : `KW ${w.kw}`}</span>
-              <span className="lbl-short">{i === WEEKS - 1 ? 'Now' : w.kw}</span>
+              <span className="lbl-long">{i === WEEKS - 1 ? 'This week' : w.label}</span>
+              {/* phones: day and month on two lines so the labels don't collide */}
+              <span className="lbl-short">
+                {i === WEEKS - 1 ? 'Now' : <>{w.start.getDate()}<br />{MONTHS[w.start.getMonth()]}</>}
+              </span>
             </span>
           ))}
         </div>

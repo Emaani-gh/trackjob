@@ -184,7 +184,7 @@ td a:hover { text-decoration: underline; }
   .donut-wrap { grid-template-columns: 1fr; justify-items: center; }
   .legend { width: 100%; }
   .xlabels .lbl-long { display: none; }
-  .xlabels .lbl-short { display: inline; }
+  .xlabels .lbl-short { display: inline-block; line-height: 1.25; }
 }
 
 /* ---------- To do / reminders ---------- */
