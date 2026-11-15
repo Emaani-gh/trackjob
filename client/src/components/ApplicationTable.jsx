@@ -38,7 +38,8 @@ function FollowUpCell({ app }) {
 }
 
 // Click/tap a row to open the details panel. Buttons and links inside the row don't.
-export default function ApplicationTable({ apps, sort, onSort, onView, onEdit, onDelete, onFollowUp }) {
+// archived = true: the table shows the archive (Restore / Delete permanently instead of Edit / Delete)
+export default function ApplicationTable({ apps, archived, sort, onSort, onView, onEdit, onDelete, onFollowUp, onRestore, onDeleteForever }) {
   const stop = (e) => e.stopPropagation();
 
   return (
@@ -85,11 +86,20 @@ export default function ApplicationTable({ apps, sort, onSort, onView, onEdit, o
               <td className="hide-mobile">{a.source}</td>
               <td className="notes hide-mobile" title={a.notes || undefined}><span className="notes-text">{a.notes}</span></td>
               <td className="row-actions hide-mobile" onClick={stop}>
-                {canFollowUp(a) && (
-                  <IconButton icon="send" label={`Mark follow-up #${(a.followUpCount || 0) + 1} as done`} onClick={() => onFollowUp(a)} />
+                {archived ? (
+                  <>
+                    <IconButton icon="restore" label="Restore" onClick={() => onRestore(a)} />
+                    <IconButton icon="trash" label="Delete permanently" danger onClick={() => onDeleteForever(a)} />
+                  </>
+                ) : (
+                  <>
+                    {canFollowUp(a) && (
+                      <IconButton icon="send" label={`Mark follow-up #${(a.followUpCount || 0) + 1} as done`} onClick={() => onFollowUp(a)} />
+                    )}
+                    <IconButton icon="edit" label="Edit" onClick={() => onEdit(a)} />
+                    <IconButton icon="trash" label="Delete (moves to archive)" danger onClick={() => onDelete(a)} />
+                  </>
                 )}
-                <IconButton icon="edit" label="Edit" onClick={() => onEdit(a)} />
-                <IconButton icon="trash" label="Delete" danger onClick={() => onDelete(a)} />
               </td>
               <td className="show-mobile chevron" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>

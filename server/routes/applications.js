@@ -60,11 +60,29 @@ router.post('/:id/follow-up', (req, res) => {
   res.json(updated);
 });
 
-// DELETE /api/applications/:id - delete one
+// POST /api/applications/:id/archive - "Delete": move to the archive (can be restored)
+router.post('/:id/archive', (req, res) => {
+  const archived = db.archive(parseId(req.params.id));
+  if (!archived) return res.status(404).json({ error: 'Application not found' });
+  res.json(archived);
+});
+
+// POST /api/applications/:id/restore - bring back from the archive
+router.post('/:id/restore', (req, res) => {
+  const restored = db.restore(parseId(req.params.id));
+  if (!restored) return res.status(404).json({ error: 'Application not found' });
+  res.json(restored);
+});
+
+// DELETE /api/applications/:id - delete permanently (only allowed from the archive)
 router.delete('/:id', (req, res) => {
-  if (!db.remove(parseId(req.params.id))) {
-    return res.status(404).json({ error: 'Application not found' });
+  const id = parseId(req.params.id);
+  const existing = db.get(id);
+  if (!existing) return res.status(404).json({ error: 'Application not found' });
+  if (!existing.archivedAt) {
+    return res.status(400).json({ error: 'Move the application to the archive before deleting it permanently' });
   }
+  db.remove(id);
   res.status(204).end();
 });
 

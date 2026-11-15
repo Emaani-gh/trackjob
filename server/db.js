@@ -37,6 +37,7 @@ function addColumn(name, definition) {
 addColumn('follow_up_count', 'INTEGER NOT NULL DEFAULT 0'); // how many follow-ups you sent
 addColumn('last_follow_up', 'TEXT');                         // date of the last follow-up
 addColumn('auto_closed_at', 'TEXT');                         // date it was set to "No response" automatically
+addColumn('archived_at', 'TEXT');                            // date it was moved to the archive (NULL = active)
 
 // One-time update for the new schedule: open 2nd reminders that were set with the old
 // 1-week gap move to 2 weeks after the 1st follow-up.
@@ -52,6 +53,7 @@ const COLUMNS = `
   date_applied AS dateApplied, follow_up AS followUp,
   source, link, contact, salary, notes,
   follow_up_count AS followUpCount, last_follow_up AS lastFollowUp, auto_closed_at AS autoClosedAt,
+  archived_at AS archivedAt,
   created_at AS createdAt, updated_at AS updatedAt
 `;
 
@@ -72,6 +74,7 @@ const stmt = {
     WHERE id = :id
   `),
   remove: db.prepare('DELETE FROM applications WHERE id = :id'),
+  setArchived: db.prepare(`UPDATE applications SET archived_at = :archivedAt, updated_at = datetime('now') WHERE id = :id`),
   recordFollowUp: db.prepare(`
     UPDATE applications SET
       follow_up_count = :count, last_follow_up = :date, follow_up = :nextFollowUp,
@@ -83,6 +86,7 @@ const stmt = {
     WHERE status = 'Applied'
       AND follow_up_count >= :maxFollowUps
       AND auto_closed_at IS NULL
+      AND archived_at IS NULL
       AND last_follow_up IS NOT NULL
       AND last_follow_up <= :cutoff
   `),
@@ -118,10 +122,19 @@ module.exports = {
 
   remove: (id) => stmt.remove.run({ id }).changes > 0,
 
+  // Move to the archive (soft delete) / bring back from the archive
+  archive(id) {
+    return stmt.setArchived.run({ id, archivedAt: rules.today() }).changes ? this.get(id) : null;
+  },
+  restore(id) {
+    return stmt.setArchived.run({ id, archivedAt: null }).changes ? this.get(id) : null;
+  },
+
   // "Mark follow-up as done": count it, note it, schedule the next reminder
   recordFollowUp(id) {
     const app = this.get(id);
     if (!app) return null;
+    if (app.archivedAt) throw badRequest('Restore the application from the archive first');
     if (app.status !== 'Applied') throw badRequest('Follow-ups are only tracked for applications with status "Applied"');
     if (app.followUpCount >= rules.MAX_FOLLOW_UPS) throw badRequest('Both follow-ups are already done');
 

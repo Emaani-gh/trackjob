@@ -11,6 +11,7 @@ filter by status, search, and export to CSV (opens directly in German Excel).
 - Status counters that double as filters, plus a full-text search
 - Overdue follow-ups highlighted
 - Automatic follow-up reminders and auto-close (see below)
+- Delete moves applications to an **Archive** (undo, restore, or delete permanently)
 - CSV export
 - Password protection (HTTP Basic Auth with brute-force lockout) and input validation
 
@@ -25,6 +26,11 @@ filter by status, search, and export to CSV (opens directly in German Excel).
 Change the status yourself at any time (e.g. Interview, Rejected) – the automatic steps stop.
 On time, this means: follow-ups in week 2 and week 4, "No response" in week 8.
 The numbers live in `server/rules.js` and `client/src/constants.js`.
+
+## Delete & Archive
+- **Delete** moves an application to the **Archive** – a message with **Undo** appears for a few seconds.
+- Archived applications are hidden from the dashboard, the To do list and the automatic follow-ups.
+- In the **Archive** tab: **Restore** brings it back, **Delete permanently** removes it for good (asks first).
 
 ## Mobile
 On phones the table shows only company (with position), status and date applied.
@@ -54,7 +60,9 @@ trackjob/
 | GET    | /api/applications        | List all           |
 | POST   | /api/applications        | Create             |
 | PUT    | /api/applications/:id    | Update             |
-| DELETE | /api/applications/:id    | Delete             |
+| DELETE | /api/applications/:id    | Delete permanently (archived only) |
+| POST   | /api/applications/:id/archive | Move to archive ("Delete" in the app) |
+| POST   | /api/applications/:id/restore | Restore from archive |
 | POST   | /api/applications/:id/follow-up | Record a follow-up |
 
 ## Run locally (development)

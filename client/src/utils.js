@@ -80,16 +80,16 @@ export function daysUntil(date) {
 
 // Follow-up is due (date reached) and the application is still open
 export function isOverdue(app) {
-  return Boolean(app.followUp && app.followUp <= today() && ACTIVE_STATUSES.includes(app.status));
+  return Boolean(!app.archivedAt && app.followUp && app.followUp <= today() && ACTIVE_STATUSES.includes(app.status));
 }
 
 // Can you still record a follow-up for this application?
 export function canFollowUp(app) {
-  return app.status === 'Applied' && (app.followUpCount || 0) < RULES.maxFollowUps;
+  return !app.archivedAt && app.status === 'Applied' && (app.followUpCount || 0) < RULES.maxFollowUps;
 }
 
 // Date when the app will set "No response" automatically (or null)
 export function autoCloseDate(app) {
-  if (app.status !== 'Applied' || (app.followUpCount || 0) < RULES.maxFollowUps || !app.lastFollowUp) return null;
+  if (app.archivedAt || app.status !== 'Applied' || (app.followUpCount || 0) < RULES.maxFollowUps || !app.lastFollowUp) return null;
   return addDays(app.lastFollowUp, RULES.noResponseAfterDays);
 }

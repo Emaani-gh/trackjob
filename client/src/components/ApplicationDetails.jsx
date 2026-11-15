@@ -6,7 +6,7 @@ import IconButton from './IconButton';
 
 // Full details of one application. A centred dialog on desktop,
 // a panel that slides up from the bottom on phones.
-export default function ApplicationDetails({ app, onClose, onEdit, onDelete, onFollowUp }) {
+export default function ApplicationDetails({ app, onClose, onEdit, onDelete, onFollowUp, onRestore, onDeleteForever }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -53,6 +53,7 @@ export default function ApplicationDetails({ app, onClose, onEdit, onDelete, onF
         <div className="details-status">
           <StatusBadge status={app.status} />
           {overdue && <span className="reminder-tag">Follow-up due</span>}
+          {app.archivedAt && <span className="archived-tag">Archived {formatDate(app.archivedAt)}</span>}
         </div>
 
         <dl className="details-grid">
@@ -75,16 +76,24 @@ export default function ApplicationDetails({ app, onClose, onEdit, onDelete, onF
           <p>{app.notes || <span className="empty-value">No notes yet.</span>}</p>
         </div>
 
-        <div className="details-actions">
-          <button type="button" className="secondary danger-text" onClick={() => onDelete(app)}>Delete</button>
-          <span className="spacer" />
-          {canFollowUp(app) && (
-            <button type="button" className="secondary" onClick={() => onFollowUp(app)}>
-              Mark follow-up #{count + 1} as done
-            </button>
-          )}
-          <button type="button" onClick={() => onEdit(app)}>Edit</button>
-        </div>
+        {app.archivedAt ? (
+          <div className="details-actions">
+            <button type="button" className="secondary danger-text" onClick={() => onDeleteForever(app)}>Delete permanently</button>
+            <span className="spacer" />
+            <button type="button" onClick={() => onRestore(app)}>Restore</button>
+          </div>
+        ) : (
+          <div className="details-actions">
+            <button type="button" className="secondary danger-text" onClick={() => onDelete(app)} title="Moves the application to the archive">Delete</button>
+            <span className="spacer" />
+            {canFollowUp(app) && (
+              <button type="button" className="secondary" onClick={() => onFollowUp(app)}>
+                Mark follow-up #{count + 1} as done
+              </button>
+            )}
+            <button type="button" onClick={() => onEdit(app)}>Edit</button>
+          </div>
+        )}
       </div>
     </div>
   );
