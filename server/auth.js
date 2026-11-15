@@ -161,14 +161,18 @@ function requireAuth(req, res, next) {
   next();
 }
 
-// Blocks requests that change data when they come from another website (CSRF protection)
+// Blocks requests that change data when they come from another website (CSRF protection).
+// The browser's "Origin" must match the address the page was loaded from. In development the
+// Vite proxy (port 5173) forwards to this server (port 3000) and passes the original address
+// in "X-Forwarded-Host" - a header other websites can't set on a user's browser.
 function sameOriginOnly(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const origin = req.get('origin');
   if (origin) {
     let originHost = null;
     try { originHost = new URL(origin).host; } catch { /* invalid origin */ }
-    if (originHost !== req.get('host')) return res.status(403).json({ error: 'Request blocked (different origin)' });
+    const allowed = [req.get('host'), req.get('x-forwarded-host')].filter(Boolean);
+    if (!allowed.includes(originHost)) return res.status(403).json({ error: 'Request blocked (different origin)' });
   }
   next();
 }
