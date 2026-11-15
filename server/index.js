@@ -1,10 +1,73 @@
-const express = require('express');   // load Express
-const app = express();                 // create the app
+const path = require('node:path');
+const fs = require('node:fs');
 
-// A test route: when someone visits /api/health, send back JSON
-app.get('/api/health', (req, res) => {
-  res.json({ message: 'Hello from Express!' });
+// Load settings from server/.env (if the file exists)
+try {
+  process.loadEnvFile(path.join(__dirname, '.env'));
+} catch {
+  /* no .env file - use defaults */
+}
+
+const express = require('express');
+const basicAuth = require('./auth');
+const applicationsRouter = require('./routes/applications');
+
+const PORT = Number(process.env.PORT) || 3000;
+const IS_PROD = process.env.NODE_ENV === 'production';
+const PASSWORD = process.env.APP_PASSWORD || '';
+
+if (IS_PROD && !PASSWORD) {
+  console.error('In production you must set APP_PASSWORD in server/.env');
+  process.exit(1);
+}
+
+const app = express();
+app.disable('x-powered-by');
+
+// Basic security headers on every response
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy':
+      "default-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'",
+  });
+  next();
 });
 
-// Start listening on port 3000
-app.listen(3000, () => console.log('API running on http://localhost:3000'));
+// Login (HTTP Basic Auth) - only when a password is configured
+if (PASSWORD) {
+  app.use(basicAuth(process.env.APP_USERNAME || 'admin', PASSWORD));
+} else {
+  console.warn('No APP_PASSWORD set - login is disabled (OK for local development only).');
+}
+
+app.use(express.json({ limit: '100kb' }));
+
+// ---- API routes ----
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.use('/api/applications', applicationsRouter);
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+
+// ---- Serve the built React app (after "npm run build") ----
+const distDir = path.join(__dirname, '..', 'client', 'dist');
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.get('/{*splat}', (req, res) => res.sendFile(path.join(distDir, 'index.html')));
+} else {
+  app.get('/', (req, res) =>
+    res.send('API is running. In development open http://localhost:5173 - or run "npm run build" first.')
+  );
+}
+
+// ---- Error handler: turns thrown errors into JSON responses ----
+app.use((err, req, res, next) => {
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  res.status(status).json({ error: status >= 500 ? 'Server error' : err.message });
+});
+
+app.listen(PORT, () => {
+  console.log(`Job Tracker API running on http://localhost:${PORT} (${IS_PROD ? 'production' : 'development'})`);
+});
