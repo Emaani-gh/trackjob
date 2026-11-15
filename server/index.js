@@ -15,6 +15,9 @@ const applicationsRouter = require('./routes/applications');
 const db = require('./db');
 
 const PORT = Number(process.env.PORT) || 3000;
+// Which network address to listen on. Not set = all addresses (IPv4 + IPv6), e.g. reachable
+// via the VM's Tailscale IP. 127.0.0.1 = this machine only (when "tailscale serve" sits in front).
+const HOST = process.env.HOST || undefined;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 const app = express();
@@ -76,6 +79,6 @@ if (auth.userCount() === 0) {
   console.warn('No account exists yet. Create one with:  npm run create-user -- <username>');
 }
 
-app.listen(PORT, () => {
-  console.log(`Job Tracker API running on http://localhost:${PORT} (${IS_PROD ? 'production' : 'development'})`);
+app.listen(PORT, HOST, () => {
+  console.log(`Job Tracker running on port ${PORT}, ${HOST ? `address ${HOST}` : 'all addresses'} (${IS_PROD ? 'production' : 'development'})`);
 });
