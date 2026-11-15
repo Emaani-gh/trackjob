@@ -74,13 +74,18 @@ export default function ApplicationForm({ initial, onSave, onCancel }) {
           <label>
             Follow-up on
             <input type="date" name="followUp" value={form.followUp} onChange={update} />
-            {form.status === 'Applied' && followUpCount < RULES.maxFollowUps && (
+            {form.status === 'Applied' && followUpCount < RULES.autoReminders && (
               <span className="hint">
                 Leave empty to set automatically ({followUpCount === 0 ? `${RULES.firstFollowUpDays} days after applying` : `${RULES.secondFollowUpDays} days after the 1st follow-up`})
               </span>
             )}
+            {form.status === 'Applied' && followUpCount >= RULES.autoReminders && (
+              <span className="hint">
+                Optional: set a date to get a reminder. The automatic “No response” waits until {RULES.noResponseAfterDays / 7} weeks after it.
+              </span>
+            )}
             {followUpCount > 0 && (
-              <span className="hint">{followUpCount} of {RULES.maxFollowUps} follow-ups sent</span>
+              <span className="hint">{followUpCount} follow-up{followUpCount === 1 ? '' : 's'} sent</span>
             )}
           </label>
           <label>

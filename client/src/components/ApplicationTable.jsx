@@ -1,4 +1,4 @@
-import { COLUMNS, RULES } from '../constants';
+import { COLUMNS } from '../constants';
 import { autoCloseDate, canFollowUp, daysSince, formatDate, isOverdue } from '../utils';
 import StatusBadge from './StatusBadge';
 import IconButton from './IconButton';
@@ -22,17 +22,26 @@ function SortHeader({ column, sort, onSort }) {
 function FollowUpCell({ app }) {
   const count = app.followUpCount || 0;
   const closeOn = autoCloseDate(app);
-  if (closeOn) {
+  const badge = count > 0 && (
+    <span className="fu-count" title={`${count} follow-up${count === 1 ? '' : 's'} sent`}>{count}×</span>
+  );
+  // Waiting for a reply after the 2nd follow-up and no own date set: show the auto-close date
+  if (closeOn && !app.followUp) {
     return (
-      <span className="fu-wait" title="2 follow-ups sent. Status changes to No response automatically on this date.">
-        Auto-close {formatDate(closeOn)}
-      </span>
+      <>
+        <span className="fu-wait" title="No reply after your follow-ups. Status changes to No response automatically on this date.">
+          Auto-close {formatDate(closeOn)}
+        </span>
+        {badge}
+      </>
     );
   }
   return (
     <>
-      {formatDate(app.followUp)}
-      {count > 0 && <span className="fu-count" title={`${count} of ${RULES.maxFollowUps} follow-ups sent`}>{count}/{RULES.maxFollowUps}</span>}
+      <span title={closeOn ? `Automatic "No response" on ${formatDate(closeOn)} if there is no reply` : undefined}>
+        {formatDate(app.followUp)}
+      </span>
+      {badge}
     </>
   );
 }

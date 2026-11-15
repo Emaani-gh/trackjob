@@ -31,6 +31,6 @@ export const statusClass = (status) => 'st-' + status.toLowerCase().replace(/\s+
 export const RULES = {
   firstFollowUpDays: 14,   // after applying
   secondFollowUpDays: 14,  // after the 1st follow-up
-  maxFollowUps: 2,
-  noResponseAfterDays: 28, // after the 2nd follow-up
+  autoReminders: 2,       // automatic reminders for follow-up 1 and 2 (more are possible)
+  noResponseAfterDays: 28, // after the latest follow-up (or a later date you set)
 };

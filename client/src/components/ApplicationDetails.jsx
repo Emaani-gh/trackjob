@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { RULES } from '../constants';
 import { autoCloseDate, canFollowUp, daysSince, formatDate, isOverdue } from '../utils';
 import StatusBadge from './StatusBadge';
 import IconButton from './IconButton';
@@ -18,15 +17,14 @@ export default function ApplicationDetails({ app, onClose, onEdit, onDelete, onF
   const overdue = isOverdue(app);
   const days = daysSince(app.dateApplied);
 
+  const sent = count ? `${count} sent` : '';
   let followUp = '';
-  if (closeOn) {
-    followUp = `${count}/${RULES.maxFollowUps} sent · “No response” on ${formatDate(closeOn)} if no reply`;
-  } else if (app.followUp) {
-    followUp = formatDate(app.followUp) + (overdue ? ' · due now' : '');
-    if (count) followUp += ` · ${count}/${RULES.maxFollowUps} sent`;
-  } else if (count) {
-    followUp = `${count}/${RULES.maxFollowUps} sent`;
+  if (app.followUp) {
+    followUp = [formatDate(app.followUp) + (overdue ? ' · due now' : ''), sent].filter(Boolean).join(' · ');
+  } else {
+    followUp = sent;
   }
+  if (closeOn) followUp += `${followUp ? ' · ' : ''}“No response” on ${formatDate(closeOn)} if no reply`;
 
   const fields = [
     ['Location', app.location],

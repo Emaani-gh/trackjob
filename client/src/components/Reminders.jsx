@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { RULES } from '../constants';
 import { autoCloseDate, daysSince, daysUntil, formatDate, today } from '../utils';
 
-const ordinal = (n) => (n === 1 ? '1st' : n === 2 ? '2nd' : `${n}th`);
+// 1 -> 1st, 2 -> 2nd, 3 -> 3rd, 4 -> 4th, 11 -> 11th, 21 -> 21st ...
+function ordinal(n) {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th';
+  return `${n}${suffix}`;
+}
 
 // "To do" box: follow-ups that are due, and applications that will soon
 // be set to "No response" automatically.
@@ -11,7 +16,7 @@ export default function Reminders({ apps, onFollowUp }) {
   const now = today();
 
   const due = apps
-    .filter((a) => a.status === 'Applied' && a.followUp && a.followUp <= now && a.followUpCount < RULES.maxFollowUps)
+    .filter((a) => a.status === 'Applied' && a.followUp && a.followUp <= now)
     .sort((a, b) => a.followUp.localeCompare(b.followUp));
 
   const closingSoon = apps
@@ -59,7 +64,7 @@ export default function Reminders({ apps, onFollowUp }) {
                   {overdueBy > 0 ? ` · due ${overdueBy} ${overdueBy === 1 ? 'day' : 'days'} ago` : ' · due today'}
                 </span>
               </div>
-              <span className="reminder-tag">{next} / {RULES.maxFollowUps}</span>
+              <span className="reminder-tag">#{next}</span>
               <button type="button" onClick={() => markDone(a)} disabled={busyId === a.id}>
                 {busyId === a.id ? 'Saving…' : 'Mark as done'}
               </button>
@@ -76,7 +81,7 @@ export default function Reminders({ apps, onFollowUp }) {
                   <b>{a.company}</b> will be set to “No response” {days <= 0 ? 'today' : `on ${formatDate(a.closeOn)}`}
                 </span>
                 <span className="reminder-meta">
-                  {a.position} · 2 follow-ups sent, no reply yet · change the status if they answer
+                  {a.position} · {a.followUpCount} follow-ups sent, no reply yet · follow up again or change the status
                 </span>
               </div>
               <span className="reminder-tag muted">{days <= 0 ? 'today' : `in ${days} ${days === 1 ? 'day' : 'days'}`}</span>

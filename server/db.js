@@ -100,14 +100,16 @@ const stmt = {
       notes = :notes, updated_at = datetime('now')
     WHERE id = :id AND user_id = :userId
   `),
+  // Countdown starts at the latest follow-up, or at a later follow-up date you set yourself
+  // (e.g. "they'll decide in 6 weeks") - so a manual date pauses the automatic "No response".
   autoCloseCandidates: db.prepare(`
     SELECT id, notes FROM applications
     WHERE status = 'Applied'
-      AND follow_up_count >= :maxFollowUps
+      AND follow_up_count >= :autoReminders
       AND auto_closed_at IS NULL
       AND archived_at IS NULL
       AND last_follow_up IS NOT NULL
-      AND last_follow_up <= :cutoff
+      AND max(last_follow_up, COALESCE(follow_up, last_follow_up)) <= :cutoff
   `),
   autoClose: db.prepare(`
     UPDATE applications SET
@@ -158,27 +160,27 @@ module.exports = {
     if (!app) return null;
     if (app.archivedAt) throw badRequest('Restore the application from the archive first');
     if (app.status !== 'Applied') throw badRequest('Follow-ups are only tracked for applications with status "Applied"');
-    if (app.followUpCount >= rules.MAX_FOLLOW_UPS) throw badRequest('Both follow-ups are already done');
 
     const date = rules.today();
     const count = app.followUpCount + 1;
-    const isLast = count >= rules.MAX_FOLLOW_UPS;
-    const nextFollowUp = isLast ? null : rules.addDays(date, rules.SECOND_FOLLOW_UP_DAYS);
-    const line = isLast
-      ? `${rules.formatDate(date)} – Follow-up #${count} sent, no reply yet. Waiting ${rules.NO_RESPONSE_AFTER_DAYS / 7} weeks for a reply.`
+    // Reminder for the 2nd follow-up is automatic; after that you set a date yourself if needed
+    const waiting = count >= rules.AUTO_REMINDERS;
+    const nextFollowUp = waiting ? null : rules.addDays(date, rules.SECOND_FOLLOW_UP_DAYS);
+    const line = waiting
+      ? `${rules.formatDate(date)} – Follow-up #${count} sent, no reply yet. "No response" in ${rules.NO_RESPONSE_AFTER_DAYS / 7} weeks if there is no reply.`
       : `${rules.formatDate(date)} – Follow-up #${count} sent, no reply yet.`;
 
     stmt.recordFollowUp.run({ id, userId, count, date, nextFollowUp, notes: rules.appendNote(app.notes, line) });
     return this.get(id, userId);
   },
 
-  // Set "No response" for applications with 2 follow-ups and no reply 4 weeks after the 2nd one.
+  // Set "No response" for applications with 2+ follow-ups and no reply 4 weeks after the latest one.
   // Returns how many were changed.
   autoCloseOverdue() {
     const date = rules.today();
     const cutoff = rules.addDays(date, -rules.NO_RESPONSE_AFTER_DAYS);
-    const rows = stmt.autoCloseCandidates.all({ maxFollowUps: rules.MAX_FOLLOW_UPS, cutoff });
-    const line = `${rules.formatDate(date)} – Automatically set to "No response" (no reply ${rules.NO_RESPONSE_AFTER_DAYS / 7} weeks after the 2nd follow-up).`;
+    const rows = stmt.autoCloseCandidates.all({ autoReminders: rules.AUTO_REMINDERS, cutoff });
+    const line = `${rules.formatDate(date)} – Automatically set to "No response" (no reply ${rules.NO_RESPONSE_AFTER_DAYS / 7} weeks after the last follow-up).`;
     for (const row of rows) {
       stmt.autoClose.run({ id: row.id, date, notes: rules.appendNote(row.notes, line) });
     }

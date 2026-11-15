@@ -85,11 +85,13 @@ export function isOverdue(app) {
 
 // Can you still record a follow-up for this application?
 export function canFollowUp(app) {
-  return !app.archivedAt && app.status === 'Applied' && (app.followUpCount || 0) < RULES.maxFollowUps;
+  return !app.archivedAt && app.status === 'Applied'; // no limit on the number of follow-ups
 }
 
 // Date when the app will set "No response" automatically (or null)
 export function autoCloseDate(app) {
-  if (app.archivedAt || app.status !== 'Applied' || (app.followUpCount || 0) < RULES.maxFollowUps || !app.lastFollowUp) return null;
-  return addDays(app.lastFollowUp, RULES.noResponseAfterDays);
+  if (app.archivedAt || app.status !== 'Applied' || (app.followUpCount || 0) < RULES.autoReminders || !app.lastFollowUp) return null;
+  // 4 weeks after the latest follow-up, or after a later follow-up date you set yourself
+  const start = app.followUp && app.followUp > app.lastFollowUp ? app.followUp : app.lastFollowUp;
+  return addDays(start, RULES.noResponseAfterDays);
 }

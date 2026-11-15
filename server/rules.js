@@ -2,8 +2,10 @@
 const RULES = {
   FIRST_FOLLOW_UP_DAYS: 14,   // 1st reminder: 2 weeks after applying
   SECOND_FOLLOW_UP_DAYS: 14,  // 2nd reminder: 2 weeks after you did the 1st follow-up
-  MAX_FOLLOW_UPS: 2,
-  NO_RESPONSE_AFTER_DAYS: 28, // "No response": 4 weeks after you did the 2nd follow-up
+  AUTO_REMINDERS: 2,          // the app schedules reminders for the 1st and 2nd follow-up;
+                              // more follow-ups are possible, with a date you set yourself
+  NO_RESPONSE_AFTER_DAYS: 28, // "No response": 4 weeks after the latest follow-up
+                              // (or after a later follow-up date you set yourself)
 };
 
 // Today's date as YYYY-MM-DD (server's local time)
