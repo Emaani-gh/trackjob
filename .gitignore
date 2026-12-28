@@ -1,7 +1,26 @@
-node_modules
-dist
+
+# Node.js
+node_modules/
+dist/
+
+# Environment variables and secrets
 .env
+.env.*
+
+# Database
 server/data/
 *.db
 *.db-wal
 *.db-shm
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Python virtual environments
+.venv/
+venv/
+
+# IDE and editors
+.vscode/
+.idea/
